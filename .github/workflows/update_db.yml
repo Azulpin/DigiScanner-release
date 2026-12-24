@@ -1,4 +1,4 @@
-name: Auto-actualizar catálogo, precios y revisar banlist
+name: Auto-actualizar catalogo, precios y revisar banlist
 
 on:
   schedule:
@@ -19,7 +19,7 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: Actualizar catálogo (cards.json + metadata.json)
+      - name: Actualizar catalogo (cards.json + metadata.json)
         run: python scripts/update_cards.py
 
       - name: Actualizar precios (prices.json) si hay fuente configurada
@@ -35,14 +35,14 @@ jobs:
         continue-on-error: true
         run: python scripts/check_banlist.py
 
-      - name: Abrir aviso si cambió la banlist oficial
+      - name: Abrir aviso si cambio la banlist oficial
         if: steps.banlist.outputs.banlist_changed == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh issue create \
             --title "Revisar banlist oficial de Digimon TCG" \
-            --body "El chequeo semanal detectó un cambio en los códigos de https://world.digimoncard.com/rule/restriction_card/. Revisa y actualiza \`banlist.json\` si corresponde."
+            --body "El chequeo semanal detecto un cambio en los codigos de https://world.digimoncard.com/rule/restriction_card/. Revisa y actualiza banlist.json si corresponde."
 
       - name: Commit y push solo si hubo cambios
         run: |
