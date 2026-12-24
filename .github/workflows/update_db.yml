@@ -1,0 +1,59 @@
+name: Auto-actualizar catálogo, precios y revisar banlist
+
+on:
+  schedule:
+    - cron: '0 6 * * 1' # Lunes 06:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+
+jobs:
+  update-db:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Actualizar catálogo (cards.json + metadata.json)
+        run: python scripts/update_cards.py
+
+      - name: Actualizar precios (prices.json) si hay fuente configurada
+        continue-on-error: true
+        env:
+          PRICES_SOURCE_URL: ${{ secrets.PRICES_SOURCE_URL }}
+          PRODUCTS_CATALOG_URL: ${{ secrets.PRODUCTS_CATALOG_URL }}
+          PRICES_SOURCE_NAME: cardmarket
+        run: python scripts/update_prices.py
+
+      - name: Vigilar cambios en la banlist oficial
+        id: banlist
+        continue-on-error: true
+        run: python scripts/check_banlist.py
+
+      - name: Abrir aviso si cambió la banlist oficial
+        if: steps.banlist.outputs.banlist_changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh issue create \
+            --title "Revisar banlist oficial de Digimon TCG" \
+            --body "El chequeo semanal detectó un cambio en los códigos de https://world.digimoncard.com/rule/restriction_card/. Revisa y actualiza \`banlist.json\` si corresponde."
+
+      - name: Commit y push solo si hubo cambios
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for f in cards.json metadata.json prices.json .banlist_page.sha256; do
+            if [ -f "$f" ]; then git add "$f"; fi
+          done
+          if git diff --cached --quiet; then
+            echo "Sin cambios en artefactos publicados."
+            exit 0
+          fi
+          git commit -m "chore(db): auto-update remote data"
+          git push
